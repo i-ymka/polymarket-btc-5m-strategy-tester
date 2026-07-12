@@ -1,6 +1,6 @@
 <div align="center">
 
-# Polymarket BTC 5m Strategy Simulator
+# Polymarket BTC 5m Strategy Tester
 
 **Backtest and forward-test any betting strategy on Polymarket's Bitcoin 5-minute Up/Down market — with real P&L, no real money**
 
