@@ -1,66 +1,88 @@
-"""Simulation logic: entry trigger, per-round lock, and session win/loss totals.
+"""Core simulation types: what a strategy sees, what it decides, and how the
+session's money is accounted for.
 
-Everything here is hypothetical — no real orders are ever placed.
+Everything here is hypothetical - no real orders are ever placed.
 """
 
-import logging
 from dataclasses import dataclass
+from typing import Optional
 
-import config
 
-log = logging.getLogger(__name__)
+@dataclass
+class MarketTick:
+    """Snapshot a strategy sees on each poll inside a 5-minute window.
+
+    `up_ask` / `down_ask` are the cheapest prices to buy each side right now
+    (None when that side of the book is empty). `seconds_left` is the time until
+    the window closes, so time-based strategies are possible too.
+    """
+    slug: str
+    up_ask: Optional[float]
+    down_ask: Optional[float]
+    seconds_left: float
+
+
+@dataclass
+class Decision:
+    """A strategy's choice to place one simulated bet."""
+    side: str      # "up" or "down"
+    size: float    # stake in USD
+
+
+def profit_if_win(price: float, size: float) -> float:
+    """Profit on a `size` bet bought at `price` if it wins.
+
+    Buying for `size` at price p gives size/p shares, each worth $1 on a win,
+    so profit = size * (1 - p) / p.
+    """
+    return size * (1.0 - price) / price
+
+
+@dataclass
+class RoundState:
+    """Tracks one round: whether a bet was placed and its terms."""
+    slug: str
+    entered: bool = False
+    side: str = ""
+    size: float = 0.0
+    entry_price: float = 0.0
+    win_profit: float = 0.0   # profit if this bet wins
+
+    def apply(self, decision: Decision, price: float) -> None:
+        self.entered = True
+        self.side = decision.side
+        self.size = decision.size
+        self.entry_price = price
+        self.win_profit = profit_if_win(price, decision.size)
 
 
 @dataclass
 class SessionStats:
-    """Running totals of simulated trades for the whole session."""
+    """Running win/loss counts and money for the whole session."""
     wins: int = 0
     losses: int = 0
+    staked: float = 0.0    # total hypothetical money put at risk
+    pnl: float = 0.0       # net profit/loss
+
+    def record(self, won: bool, size: float, win_profit: float) -> float:
+        """Record one settled bet; returns its P&L (for logging/CSV)."""
+        trade_pnl = win_profit if won else -size
+        self.pnl += trade_pnl
+        self.staked += size
+        if won:
+            self.wins += 1
+        else:
+            self.losses += 1
+        return trade_pnl
 
     @property
     def total(self) -> int:
         return self.wins + self.losses
 
-    def record(self, won: bool) -> None:
-        if won:
-            self.wins += 1
-        else:
-            self.losses += 1
+    @property
+    def win_rate(self) -> float:
+        return self.wins / self.total if self.total else 0.0
 
-
-def profit_for(best_ask: float) -> float:
-    """Potential profit on a $BET_SIZE UP bet bought at price `best_ask`.
-
-    Buying for $BET_SIZE at price p gives BET_SIZE/p shares, each worth $1 if
-    UP wins, so profit = BET_SIZE * (1 - p) / p.
-    """
-    return config.BET_SIZE * (1.0 - best_ask) / best_ask
-
-
-@dataclass
-class RoundState:
-    """Tracks one 5-minute round: whether we've already simulated a trade."""
-    slug: str
-    entered: bool = False
-    entry_price: float = 0.0
-    entry_profit: float = 0.0
-
-    def should_enter(self, best_ask: float) -> bool:
-        """One simulated trade per round, only when UP is the favorite.
-
-        Triggers when the potential profit on the bet is <= PROFIT_THRESHOLD
-        (i.e. UP is priced high). Needs a valid ask in (0, 1].
-        """
-        if self.entered or best_ask is None or not (0.0 < best_ask <= 1.0):
-            return False
-        return profit_for(best_ask) <= config.PROFIT_THRESHOLD
-
-    def enter(self, best_ask: float) -> None:
-        self.entered = True
-        self.entry_price = best_ask
-        self.entry_profit = profit_for(best_ask)
-        log.info(
-            "SIMULATED ENTRY: $%.2f on UP at price=$%.3f (potential profit "
-            "$%.3f) (round %s)",
-            config.BET_SIZE, best_ask, self.entry_profit, self.slug,
-        )
+    @property
+    def roi(self) -> float:
+        return self.pnl / self.staked if self.staked else 0.0

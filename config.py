@@ -1,27 +1,16 @@
-"""Configuration for the Polymarket Bitcoin 5m simulator bot.
+"""Static configuration for the Polymarket BTC 5m strategy simulator.
 
-Defaults below can be overridden with environment variables, so the bot can be
-reconfigured without editing code, e.g.:
+Runtime options (strategy, thresholds, output, ...) are passed on the command
+line - see `python main.py --help`. This module only holds the fixed endpoints,
+market constants, and the CLI defaults.
 
-    BOT_LOG_LEVEL=DEBUG BOT_OUTPUT_PATH=run1.csv python3 main.py
-
-No secrets / API keys live here — the bot only reads public Polymarket
+No secrets or API keys live here - the bot only reads public Polymarket
 endpoints and never places real orders.
 """
 
-import os
-
 # --- Polymarket public endpoints (read-only, no auth) ---
-GAMMA_BASE = os.getenv("BOT_GAMMA_BASE", "https://gamma-api.polymarket.com")
-CLOB_BASE = os.getenv("BOT_CLOB_BASE", "https://clob.polymarket.com")
-
-# --- Trading-simulation rules (confirmed with client) ---
-# Buy UP when the POTENTIAL PROFIT on a $BET_SIZE bet would be <= this (USD),
-# i.e. when UP is the near-certain favorite. For a stake S bought at price p
-# (per share, $1 payout if it wins), profit = S * (1 - p) / p. With S = $1 and
-# the $0.10 threshold this triggers when UP's price is >= ~$0.909.
-PROFIT_THRESHOLD = float(os.getenv("BOT_PROFIT_THRESHOLD", "0.10"))
-BET_SIZE = float(os.getenv("BOT_BET_SIZE", "1.0"))
+GAMMA_BASE = "https://gamma-api.polymarket.com"   # market discovery & metadata
+CLOB_BASE = "https://clob.polymarket.com"         # order book / price reads
 
 # --- 5-minute Bitcoin Up/Down market ---
 # 5m markets use the slug "btc-updown-5m-<unix>" where <unix> is the window
@@ -29,9 +18,12 @@ BET_SIZE = float(os.getenv("BOT_BET_SIZE", "1.0"))
 MARKET_5M_SLUG_PREFIX = "btc-updown-5m-"
 WINDOW_SECONDS = 300
 
-# --- Runtime ---
-POLL_INTERVAL = float(os.getenv("BOT_POLL_INTERVAL", "2.0"))  # s between price checks
-HTTP_TIMEOUT = float(os.getenv("BOT_HTTP_TIMEOUT", "15"))     # s per HTTP request
+# --- Networking ---
+HTTP_TIMEOUT = 15          # seconds per HTTP request
 
-LOG_LEVEL = os.getenv("BOT_LOG_LEVEL", "INFO")
-OUTPUT_PATH = os.getenv("BOT_OUTPUT_PATH", "results.csv")
+# --- CLI defaults ---
+DEFAULT_BET_SIZE = 1.0     # hypothetical stake per trade (USD)
+DEFAULT_THRESHOLD = 0.10   # strategy threshold (profit or price, per strategy)
+DEFAULT_POLL_INTERVAL = 2.0
+DEFAULT_OUTPUT_PATH = "results.csv"
+DEFAULT_LOG_LEVEL = "INFO"
