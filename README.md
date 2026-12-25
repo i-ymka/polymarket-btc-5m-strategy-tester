@@ -153,3 +153,7 @@ A 5-minute market resolves off the BTC price at the window's open vs. close, but
 | `simulator.py` | market-tick / decision types, per-round state, P&L accounting |
 | `reporter.py` | logging, CSV persistence, end-of-session summary |
 | `config.py` | endpoints, market constants, CLI defaults |
+
+---
+
+Made by [ymka](https://iymka.com/). If you want a tool like this for an idea of your own, tell me in two lines.
